@@ -1,0 +1,56 @@
+package com.example.team_expense_manager.exception;
+
+import java.time.LocalDateTime;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+	// Handle Resource Not Found Exception (404)
+	@ExceptionHandler(ResourceNotFoundException.class)
+	public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException exception) {
+
+		ErrorResponse error = new ErrorResponse(exception.getMessage(), HttpStatus.NOT_FOUND.value(),
+				LocalDateTime.now());
+
+		return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+	}
+
+	// Handle Duplicate Resource Exception (409)
+	@ExceptionHandler(DuplicateResourceException.class)
+	public ResponseEntity<ErrorResponse> handleDuplicateResource(DuplicateResourceException exception) {
+
+		ErrorResponse error = new ErrorResponse(exception.getMessage(), HttpStatus.CONFLICT.value(),
+				LocalDateTime.now());
+
+		return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+	}
+
+	// Handle Validation Exception (400)
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException exception) {
+
+		String message = exception.getBindingResult().getFieldErrors().stream()
+				.map(error -> error.getField() + ": " + error.getDefaultMessage()).findFirst()
+				.orElse("Invalid request data");
+
+		ErrorResponse error = new ErrorResponse(message, HttpStatus.BAD_REQUEST.value(), LocalDateTime.now());
+
+		return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+	}
+
+	// Handle General Exception (500)
+	@ExceptionHandler(Exception.class)
+	public ResponseEntity<ErrorResponse> handleGeneralException(Exception exception) {
+
+		ErrorResponse error = new ErrorResponse("An unexpected error occurred",
+				HttpStatus.INTERNAL_SERVER_ERROR.value(), LocalDateTime.now());
+
+		return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+	}
+}
