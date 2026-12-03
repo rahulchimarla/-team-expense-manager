@@ -1,5 +1,6 @@
 package com.example.team_expense_manager.service;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.team_expense_manager.dto.request.EventRequestDTO;
+import com.example.team_expense_manager.dto.request.EventUpdateRequestDTO;
 import com.example.team_expense_manager.dto.response.EventResponseDTO;
 import com.example.team_expense_manager.dto.response.UserResponseDTO;
 import com.example.team_expense_manager.entity.Event;
@@ -14,23 +16,33 @@ import com.example.team_expense_manager.entity.User;
 import com.example.team_expense_manager.exception.DuplicateResourceException;
 import com.example.team_expense_manager.exception.ResourceNotFoundException;
 import com.example.team_expense_manager.repository.EventRepository;
+import com.example.team_expense_manager.repository.ExpenseRepository;
 import com.example.team_expense_manager.repository.UserRepository;
 
 @Service
+@Transactional
 public class EventServiceImpl implements EventService {
 
 	private final EventRepository eventRepository;
 	private final UserRepository userRepository;
+	private final ExpenseRepository expenseRepository;
 
-	public EventServiceImpl(EventRepository eventRepository, UserRepository userRepository) {
+	public EventServiceImpl(EventRepository eventRepository, UserRepository userRepository,
+			ExpenseRepository expenseRepository) {
+
 		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
+		this.expenseRepository = expenseRepository;
 	}
 
-	// Create a new event
+	// CREATE EVENT
 	@Override
-	@Transactional
 	public EventResponseDTO createEvent(EventRequestDTO eventRequestDTO) {
+
+		if (eventRequestDTO.getEndDate().isBefore(eventRequestDTO.getStartDate())) {
+
+			throw new IllegalArgumentException("End date cannot be earlier than start date");
+		}
 
 		Event event = new Event();
 
@@ -44,7 +56,7 @@ public class EventServiceImpl implements EventService {
 		return convertToResponseDTO(savedEvent);
 	}
 
-	// Get event by ID
+	// GET EVENT BY ID
 	@Override
 	@Transactional(readOnly = true)
 	public EventResponseDTO getEventById(Long id) {
@@ -55,26 +67,40 @@ public class EventServiceImpl implements EventService {
 		return convertToResponseDTO(event);
 	}
 
-	// Get all events
+	// GET ALL EVENTS
 	@Override
 	@Transactional(readOnly = true)
 	public List<EventResponseDTO> getAllEvents() {
 
-		return eventRepository.findAll().stream().map(this::convertToResponseDTO).toList();
+		List<Event> events = eventRepository.findAll();
+
+		List<EventResponseDTO> responseList = new ArrayList<>();
+
+		for (Event event : events) {
+			responseList.add(convertToResponseDTO(event));
+		}
+
+		return responseList;
 	}
 
-	// Search events by name
+	// SEARCH EVENTS
 	@Override
 	@Transactional(readOnly = true)
 	public List<EventResponseDTO> searchEvents(String keyword) {
 
-		return eventRepository.findByEventNameContainingIgnoreCase(keyword).stream().map(this::convertToResponseDTO)
-				.toList();
+		List<Event> events = eventRepository.findByEventNameContainingIgnoreCase(keyword);
+
+		List<EventResponseDTO> responseList = new ArrayList<>();
+
+		for (Event event : events) {
+			responseList.add(convertToResponseDTO(event));
+		}
+
+		return responseList;
 	}
 
-	// Add member to event
+	// ADD MEMBER TO EVENT
 	@Override
-	@Transactional
 	public EventResponseDTO addMemberToEvent(Long eventId, Long userId) {
 
 		Event event = eventRepository.findById(eventId)
@@ -83,19 +109,10 @@ public class EventServiceImpl implements EventService {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-		if (event.getMembers() == null) {
-			event.setMembers(new HashSet<>());
-		}
-
-		if (user.getEvents() == null) {
-			user.setEvents(new HashSet<>());
-		}
-
-		if (event.getMembers().contains(user)) {
+		if (user.getEvents().contains(event)) {
 			throw new DuplicateResourceException("User is already a member of this event");
 		}
 
-		event.getMembers().add(user);
 		user.getEvents().add(event);
 
 		userRepository.save(user);
@@ -103,7 +120,7 @@ public class EventServiceImpl implements EventService {
 		return convertToResponseDTO(event);
 	}
 
-	// Get all members of an event
+	// GET EVENT MEMBERS
 	@Override
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEventMembers(Long eventId) {
@@ -111,39 +128,93 @@ public class EventServiceImpl implements EventService {
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		return event.getMembers().stream().map(this::convertUserToResponseDTO).toList();
+		List<UserResponseDTO> responseList = new ArrayList<>();
+
+		for (User user : event.getMembers()) {
+			responseList.add(convertUserToResponseDTO(user));
+		}
+
+		return responseList;
 	}
 
-	// Remove member from event
+	// REMOVE MEMBER FROM EVENT
 	@Override
-	@Transactional
 	public EventResponseDTO removeMemberFromEvent(Long eventId, Long userId) {
 
-		// Find event
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		// Find user
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-		// Check whether user belongs to event
-		if (event.getMembers() == null || !event.getMembers().contains(user)) {
-
+		if (!user.getEvents().contains(event)) {
 			throw new ResourceNotFoundException("User is not a member of this event");
 		}
 
-		// Remove relationship from both sides
-		event.getMembers().remove(user);
 		user.getEvents().remove(event);
 
-		// Save owning side of Many-to-Many relationship
 		userRepository.save(user);
 
 		return convertToResponseDTO(event);
 	}
 
-	// Convert User Entity into UserResponseDTO
+	// UPDATE EVENT
+	@Override
+	public EventResponseDTO updateEvent(Long id, EventUpdateRequestDTO eventUpdateRequestDTO) {
+
+		Event event = eventRepository.findById(id)
+				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + id));
+
+		if (eventUpdateRequestDTO.getEndDate().isBefore(eventUpdateRequestDTO.getStartDate())) {
+
+			throw new IllegalArgumentException("End date cannot be earlier than start date");
+		}
+
+		event.setEventName(eventUpdateRequestDTO.getEventName());
+		event.setDescription(eventUpdateRequestDTO.getDescription());
+		event.setStartDate(eventUpdateRequestDTO.getStartDate());
+		event.setEndDate(eventUpdateRequestDTO.getEndDate());
+
+		Event updatedEvent = eventRepository.save(event);
+
+		return convertToResponseDTO(updatedEvent);
+	}
+
+	// DELETE EVENT
+	@Override
+	public void deleteEvent(Long id) {
+
+		Event event = eventRepository.findById(id)
+				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + id));
+
+		// Check whether the event contains expenses
+		if (expenseRepository.existsByEventId(id)) {
+
+			throw new IllegalStateException(
+					"Cannot delete event because it contains expenses. " + "Delete or reassign its expenses first.");
+		}
+
+		// Remove event membership relationships
+		if (event.getMembers() != null) {
+
+			for (User member : new HashSet<>(event.getMembers())) {
+
+				if (member.getEvents() != null) {
+
+					member.getEvents().remove(event);
+
+					userRepository.save(member);
+				}
+			}
+
+			event.getMembers().clear();
+		}
+
+		// Delete event
+		eventRepository.delete(event);
+	}
+
+	// CONVERT USER ENTITY TO RESPONSE DTO
 	private UserResponseDTO convertUserToResponseDTO(User user) {
 
 		UserResponseDTO responseDTO = new UserResponseDTO();
@@ -157,7 +228,7 @@ public class EventServiceImpl implements EventService {
 		return responseDTO;
 	}
 
-	// Convert Event Entity into EventResponseDTO
+	// CONVERT EVENT ENTITY TO RESPONSE DTO
 	private EventResponseDTO convertToResponseDTO(Event event) {
 
 		EventResponseDTO responseDTO = new EventResponseDTO();

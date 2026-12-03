@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.team_expense_manager.dto.request.EventRequestDTO;
+import com.example.team_expense_manager.dto.request.EventUpdateRequestDTO;
 import com.example.team_expense_manager.dto.response.EventResponseDTO;
 import com.example.team_expense_manager.dto.response.UserResponseDTO;
 import com.example.team_expense_manager.service.EventService;
@@ -23,7 +24,7 @@ public class EventController {
 		this.eventService = eventService;
 	}
 
-	// Create a new event
+	// CREATE EVENT
 	@PostMapping
 	public ResponseEntity<EventResponseDTO> createEvent(@Valid @RequestBody EventRequestDTO eventRequestDTO) {
 
@@ -32,58 +33,65 @@ public class EventController {
 		return new ResponseEntity<>(response, HttpStatus.CREATED);
 	}
 
-	// Get event by ID
+	// GET EVENT BY ID
 	@GetMapping("/{id}")
 	public ResponseEntity<EventResponseDTO> getEventById(@PathVariable Long id) {
 
-		EventResponseDTO response = eventService.getEventById(id);
-
-		return ResponseEntity.ok(response);
+		return ResponseEntity.ok(eventService.getEventById(id));
 	}
 
-	// Get all events
+	// GET ALL EVENTS
 	@GetMapping
 	public ResponseEntity<List<EventResponseDTO>> getAllEvents() {
 
-		List<EventResponseDTO> events = eventService.getAllEvents();
-
-		return ResponseEntity.ok(events);
+		return ResponseEntity.ok(eventService.getAllEvents());
 	}
 
-	// Search events by name
+	// SEARCH EVENTS
 	@GetMapping("/search")
 	public ResponseEntity<List<EventResponseDTO>> searchEvents(@RequestParam String keyword) {
 
-		List<EventResponseDTO> events = eventService.searchEvents(keyword);
-
-		return ResponseEntity.ok(events);
+		return ResponseEntity.ok(eventService.searchEvents(keyword));
 	}
 
-	// Add member to event
+	// ADD MEMBER TO EVENT
 	@PostMapping("/{eventId}/members/{userId}")
 	public ResponseEntity<EventResponseDTO> addMemberToEvent(@PathVariable Long eventId, @PathVariable Long userId) {
 
-		EventResponseDTO response = eventService.addMemberToEvent(eventId, userId);
-
-		return ResponseEntity.ok(response);
+		return ResponseEntity.ok(eventService.addMemberToEvent(eventId, userId));
 	}
 
-	// Get event members
+	// GET EVENT MEMBERS
 	@GetMapping("/{eventId}/members")
 	public ResponseEntity<List<UserResponseDTO>> getEventMembers(@PathVariable Long eventId) {
 
-		List<UserResponseDTO> members = eventService.getEventMembers(eventId);
-
-		return ResponseEntity.ok(members);
+		return ResponseEntity.ok(eventService.getEventMembers(eventId));
 	}
 
-	// Remove member from event
+	// REMOVE MEMBER FROM EVENT
 	@DeleteMapping("/{eventId}/members/{userId}")
 	public ResponseEntity<EventResponseDTO> removeMemberFromEvent(@PathVariable Long eventId,
 			@PathVariable Long userId) {
 
-		EventResponseDTO response = eventService.removeMemberFromEvent(eventId, userId);
+		return ResponseEntity.ok(eventService.removeMemberFromEvent(eventId, userId));
+	}
+
+	// UPDATE EVENT
+	@PutMapping("/{id}")
+	public ResponseEntity<EventResponseDTO> updateEvent(@PathVariable Long id,
+			@Valid @RequestBody EventUpdateRequestDTO eventUpdateRequestDTO) {
+
+		EventResponseDTO response = eventService.updateEvent(id, eventUpdateRequestDTO);
 
 		return ResponseEntity.ok(response);
+	}
+
+	// DELETE EVENT
+	@DeleteMapping("/{id}")
+	public ResponseEntity<Void> deleteEvent(@PathVariable Long id) {
+
+		eventService.deleteEvent(id);
+
+		return ResponseEntity.noContent().build();
 	}
 }
