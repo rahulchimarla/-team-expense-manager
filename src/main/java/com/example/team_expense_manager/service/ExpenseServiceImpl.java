@@ -13,6 +13,7 @@ import com.example.team_expense_manager.entity.User;
 import com.example.team_expense_manager.exception.ResourceNotFoundException;
 import com.example.team_expense_manager.repository.EventRepository;
 import com.example.team_expense_manager.repository.ExpenseRepository;
+import com.example.team_expense_manager.repository.ExpenseSplitRepository;
 import com.example.team_expense_manager.repository.UserRepository;
 
 @Service
@@ -21,13 +22,15 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final ExpenseRepository expenseRepository;
 	private final EventRepository eventRepository;
 	private final UserRepository userRepository;
+	private final ExpenseSplitRepository expenseSplitRepository;
 
 	public ExpenseServiceImpl(ExpenseRepository expenseRepository, EventRepository eventRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository, ExpenseSplitRepository expenseSplitRepository) {
 
 		this.expenseRepository = expenseRepository;
 		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
+		this.expenseSplitRepository = expenseSplitRepository;
 	}
 
 	// Create a new expense
@@ -102,18 +105,25 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public ExpenseResponseDTO updateExpense(Long id, ExpenseRequestDTO expenseRequestDTO) {
 
-		// Find existing expense
+		// Step 1: Find existing expense
 		Expense expense = findExpense(id);
 
-		// Find updated event and payer
+		// Step 2: Check whether the expense has already been split
+		if (expenseSplitRepository.existsByExpenseId(id)) {
+
+			throw new IllegalArgumentException("Cannot update this expense because it has already been split. "
+					+ "Remove or recalculate its splits first.");
+		}
+
+		// Step 3: Find updated event and payer
 		Event event = findEvent(expenseRequestDTO.getEventId());
 
 		User user = findUser(expenseRequestDTO.getPaidById());
 
-		// Validate payer membership
+		// Step 4: Validate payer membership
 		validateEventMember(event, user);
 
-		// Update expense fields
+		// Step 5: Update expense fields
 		expense.setDescription(expenseRequestDTO.getDescription());
 		expense.setAmount(expenseRequestDTO.getAmount());
 		expense.setCategory(expenseRequestDTO.getCategory());
@@ -121,6 +131,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 		expense.setEvent(event);
 		expense.setPaidBy(user);
 
+		// Step 6: Save updated expense
 		Expense updatedExpense = expenseRepository.save(expense);
 
 		return convertToResponseDTO(updatedExpense);
@@ -131,8 +142,13 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public void deleteExpense(Long id) {
 
+		// Step 1: Find existing expense
 		Expense expense = findExpense(id);
 
+		// Step 2: Delete associated split records first
+		expenseSplitRepository.deleteByExpenseId(id);
+
+		// Step 3: Delete the expense
 		expenseRepository.delete(expense);
 	}
 
