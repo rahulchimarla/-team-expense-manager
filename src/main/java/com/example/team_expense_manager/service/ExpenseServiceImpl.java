@@ -1,6 +1,8 @@
 package com.example.team_expense_manager.service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,20 +25,26 @@ public class ExpenseServiceImpl implements ExpenseService {
 	private final EventRepository eventRepository;
 	private final UserRepository userRepository;
 	private final ExpenseSplitRepository expenseSplitRepository;
+	private final EventAuthorizationService eventAuthorizationService;
 
 	public ExpenseServiceImpl(ExpenseRepository expenseRepository, EventRepository eventRepository,
-			UserRepository userRepository, ExpenseSplitRepository expenseSplitRepository) {
+			UserRepository userRepository, ExpenseSplitRepository expenseSplitRepository,
+			EventAuthorizationService eventAuthorizationService) {
 
 		this.expenseRepository = expenseRepository;
 		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
 		this.expenseSplitRepository = expenseSplitRepository;
+		this.eventAuthorizationService = eventAuthorizationService;
 	}
 
 	// Create a new expense
 	@Override
 	@Transactional
 	public ExpenseResponseDTO createExpense(ExpenseRequestDTO expenseRequestDTO) {
+
+		// Check whether the logged-in user belongs to the event
+		eventAuthorizationService.checkEventMembership(expenseRequestDTO.getEventId());
 
 		Event event = findEvent(expenseRequestDTO.getEventId());
 
@@ -65,15 +73,21 @@ public class ExpenseServiceImpl implements ExpenseService {
 
 		Expense expense = findExpense(id);
 
+		// Only event members can access this expense
+		eventAuthorizationService.checkEventMembership(expense.getEvent().getId());
+
 		return convertToResponseDTO(expense);
 	}
 
-	// Get all expenses
+	// Get all expenses belonging to the logged-in user's events
 	@Override
 	@Transactional(readOnly = true)
 	public List<ExpenseResponseDTO> getAllExpenses() {
 
-		return expenseRepository.findAll().stream().map(this::convertToResponseDTO).toList();
+		Set<Long> eventIds = getCurrentUserEventIds();
+
+		return expenseRepository.findAll().stream().filter(expense -> eventIds.contains(expense.getEvent().getId()))
+				.map(this::convertToResponseDTO).toList();
 	}
 
 	// Get expenses by event
@@ -81,14 +95,12 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional(readOnly = true)
 	public List<ExpenseResponseDTO> getExpensesByEvent(Long eventId) {
 
-		if (!eventRepository.existsById(eventId)) {
-			throw new ResourceNotFoundException("Event not found with ID: " + eventId);
-		}
+		eventAuthorizationService.checkEventMembership(eventId);
 
 		return expenseRepository.findByEventId(eventId).stream().map(this::convertToResponseDTO).toList();
 	}
 
-	// Get expenses by user
+	// Get expenses paid by a particular user
 	@Override
 	@Transactional(readOnly = true)
 	public List<ExpenseResponseDTO> getExpensesByUser(Long userId) {
@@ -97,7 +109,11 @@ public class ExpenseServiceImpl implements ExpenseService {
 			throw new ResourceNotFoundException("User not found with ID: " + userId);
 		}
 
-		return expenseRepository.findByPaidById(userId).stream().map(this::convertToResponseDTO).toList();
+		Set<Long> eventIds = getCurrentUserEventIds();
+
+		return expenseRepository.findByPaidById(userId).stream()
+				.filter(expense -> eventIds.contains(expense.getEvent().getId())).map(this::convertToResponseDTO)
+				.toList();
 	}
 
 	// Update an existing expense
@@ -105,25 +121,30 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public ExpenseResponseDTO updateExpense(Long id, ExpenseRequestDTO expenseRequestDTO) {
 
-		// Step 1: Find existing expense
+		// Find existing expense
 		Expense expense = findExpense(id);
 
-		// Step 2: Check whether the expense has already been split
+		// Verify access to the existing expense's event
+		eventAuthorizationService.checkEventMembership(expense.getEvent().getId());
+
+		// Check whether the expense has already been split
 		if (expenseSplitRepository.existsByExpenseId(id)) {
 
 			throw new IllegalArgumentException("Cannot update this expense because it has already been split. "
 					+ "Remove or recalculate its splits first.");
 		}
 
-		// Step 3: Find updated event and payer
+		// Find updated event and payer
 		Event event = findEvent(expenseRequestDTO.getEventId());
+
+		// Verify access to the destination event too
+		eventAuthorizationService.checkEventMembership(expenseRequestDTO.getEventId());
 
 		User user = findUser(expenseRequestDTO.getPaidById());
 
-		// Step 4: Validate payer membership
 		validateEventMember(event, user);
 
-		// Step 5: Update expense fields
+		// Update expense fields
 		expense.setDescription(expenseRequestDTO.getDescription());
 		expense.setAmount(expenseRequestDTO.getAmount());
 		expense.setCategory(expenseRequestDTO.getCategory());
@@ -131,7 +152,6 @@ public class ExpenseServiceImpl implements ExpenseService {
 		expense.setEvent(event);
 		expense.setPaidBy(user);
 
-		// Step 6: Save updated expense
 		Expense updatedExpense = expenseRepository.save(expense);
 
 		return convertToResponseDTO(updatedExpense);
@@ -142,13 +162,15 @@ public class ExpenseServiceImpl implements ExpenseService {
 	@Transactional
 	public void deleteExpense(Long id) {
 
-		// Step 1: Find existing expense
 		Expense expense = findExpense(id);
 
-		// Step 2: Delete associated split records first
+		// Only members of this expense's event can delete it
+		eventAuthorizationService.checkEventMembership(expense.getEvent().getId());
+
+		// Delete associated split records first
 		expenseSplitRepository.deleteByExpenseId(id);
 
-		// Step 3: Delete the expense
+		// Delete the expense
 		expenseRepository.delete(expense);
 	}
 
@@ -173,13 +195,23 @@ public class ExpenseServiceImpl implements ExpenseService {
 				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + id));
 	}
 
-	// Validate event membership
+	// Validate that the expense payer belongs to the event
 	private void validateEventMember(Event event, User user) {
 
 		if (event.getMembers() == null || !event.getMembers().contains(user)) {
 
 			throw new IllegalArgumentException("Expense payer must be a member of this event");
 		}
+	}
+
+	// Get event IDs belonging to the logged-in user
+	private Set<Long> getCurrentUserEventIds() {
+
+		Long currentUserId = eventAuthorizationService.getCurrentUserId();
+
+		User currentUser = findUser(currentUserId);
+
+		return currentUser.getEvents().stream().map(Event::getId).collect(Collectors.toSet());
 	}
 
 	// Convert Expense entity into ExpenseResponseDTO

@@ -37,33 +37,39 @@ public class DashboardServiceImpl implements DashboardService {
 	private final ExpenseRepository expenseRepository;
 	private final SettlementRepository settlementRepository;
 	private final BalanceService balanceService;
+	private final EventAuthorizationService eventAuthorizationService;
 
 	public DashboardServiceImpl(EventRepository eventRepository, ExpenseRepository expenseRepository,
-			SettlementRepository settlementRepository, BalanceService balanceService) {
+			SettlementRepository settlementRepository, BalanceService balanceService,
+			EventAuthorizationService eventAuthorizationService) {
 
 		this.eventRepository = eventRepository;
 		this.expenseRepository = expenseRepository;
 		this.settlementRepository = settlementRepository;
 		this.balanceService = balanceService;
+		this.eventAuthorizationService = eventAuthorizationService;
 	}
 
 	@Override
 	public EventDashboardResponse getEventDashboard(Long eventId) {
 
-		// 1. Find event
+		// Step 1: Verify current user is an event member
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		// Step 2: Find event
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		// 2. Retrieve expenses and settlements
+		// Step 3: Retrieve expenses and settlements
 		List<Expense> expenses = expenseRepository.findByEventId(eventId);
 		List<Settlement> settlements = settlementRepository.findByEventId(eventId);
 
-		// 3. Initialize expense statistics
+		// Step 4: Initialize expense statistics
 		BigDecimal totalExpenseAmount = BigDecimal.ZERO;
 		BigDecimal largestExpenseAmount = BigDecimal.ZERO;
 		BigDecimal smallestExpenseAmount = BigDecimal.ZERO;
 
-		// 4. Calculate expense statistics
+		// Step 5: Calculate expense statistics
 		for (Expense expense : expenses) {
 
 			BigDecimal amount = expense.getAmount();
@@ -75,21 +81,19 @@ public class DashboardServiceImpl implements DashboardService {
 			}
 
 			if (smallestExpenseAmount.equals(BigDecimal.ZERO) || smallestExpenseAmount.compareTo(amount) > 0) {
-
 				smallestExpenseAmount = amount;
 			}
 		}
 
-		// 5. Calculate average expense
+		// Step 6: Calculate average expense
 		BigDecimal averageExpenseAmount = BigDecimal.ZERO;
 
 		if (!expenses.isEmpty()) {
-
 			averageExpenseAmount = totalExpenseAmount.divide(BigDecimal.valueOf(expenses.size()), 2,
 					RoundingMode.HALF_UP);
 		}
 
-		// 6. Calculate expense category analytics
+		// Step 7: Calculate expense category analytics
 		Map<String, ExpenseCategoryAnalyticsResponse> categoryMap = new LinkedHashMap<>();
 
 		for (Expense expense : expenses) {
@@ -115,7 +119,7 @@ public class DashboardServiceImpl implements DashboardService {
 			categoryResponse.setTotalAmount(categoryResponse.getTotalAmount().add(amount));
 		}
 
-		// 7. Calculate category percentages
+		// Step 8: Calculate category percentages
 		List<ExpenseCategoryAnalyticsResponse> categoryAnalytics = new ArrayList<>(categoryMap.values());
 
 		for (ExpenseCategoryAnalyticsResponse category : categoryAnalytics) {
@@ -131,7 +135,7 @@ public class DashboardServiceImpl implements DashboardService {
 			category.setPercentage(percentage);
 		}
 
-		// 8. Calculate member expense analytics
+		// Step 9: Calculate member expense analytics
 		Map<Long, MemberExpenseAnalyticsResponse> memberMap = new LinkedHashMap<>();
 
 		// Initialize all event members
@@ -179,7 +183,7 @@ public class DashboardServiceImpl implements DashboardService {
 			member.setContributionPercentage(contributionPercentage);
 		}
 
-		// 9. Initialize settlement statistics
+		// Step 10: Initialize settlement statistics
 		int totalSettlements = settlements.size();
 
 		int pendingSettlementCount = 0;
@@ -189,23 +193,20 @@ public class DashboardServiceImpl implements DashboardService {
 		BigDecimal pendingSettlementAmount = BigDecimal.ZERO;
 		BigDecimal completedSettlementAmount = BigDecimal.ZERO;
 
-		// New settlement analytics variables
 		BigDecimal largestSettlementAmount = BigDecimal.ZERO;
 		BigDecimal smallestSettlementAmount = BigDecimal.ZERO;
 
-		// 10. Calculate settlement statistics
+		// Step 11: Calculate settlement statistics
 		for (Settlement settlement : settlements) {
 
 			BigDecimal amount = settlement.getAmount();
 
 			totalSettlementAmount = totalSettlementAmount.add(amount);
 
-			// Calculate largest settlement
 			if (largestSettlementAmount.compareTo(amount) < 0) {
 				largestSettlementAmount = amount;
 			}
 
-			// Calculate smallest settlement
 			if (smallestSettlementAmount.equals(BigDecimal.ZERO) || smallestSettlementAmount.compareTo(amount) > 0) {
 
 				smallestSettlementAmount = amount;
@@ -225,7 +226,7 @@ public class DashboardServiceImpl implements DashboardService {
 			}
 		}
 
-		// 11. Calculate average settlement amount
+		// Step 12: Calculate average settlement amount
 		BigDecimal averageSettlementAmount = BigDecimal.ZERO;
 
 		if (totalSettlements > 0) {
@@ -234,7 +235,7 @@ public class DashboardServiceImpl implements DashboardService {
 					RoundingMode.HALF_UP);
 		}
 
-		// 12. Calculate settlement completion percentage
+		// Step 13: Calculate settlement completion percentage
 		BigDecimal completionPercentage = BigDecimal.ZERO;
 
 		if (totalSettlements > 0) {
@@ -243,7 +244,16 @@ public class DashboardServiceImpl implements DashboardService {
 					.divide(BigDecimal.valueOf(totalSettlements), 2, RoundingMode.HALF_UP);
 		}
 
-		// 13. Prepare settlement analytics response
+		// Step 14: Calculate pending settlement percentage
+		BigDecimal pendingPercentage = BigDecimal.ZERO;
+
+		if (totalSettlements > 0) {
+
+			pendingPercentage = BigDecimal.valueOf(pendingSettlementCount).multiply(BigDecimal.valueOf(100))
+					.divide(BigDecimal.valueOf(totalSettlements), 2, RoundingMode.HALF_UP);
+		}
+
+		// Step 15: Prepare settlement analytics response
 		SettlementDashboardAnalyticsResponse settlementAnalytics = new SettlementDashboardAnalyticsResponse();
 
 		settlementAnalytics.setTotalSettlementCount(totalSettlements);
@@ -254,12 +264,14 @@ public class DashboardServiceImpl implements DashboardService {
 		settlementAnalytics.setAverageSettlementAmount(averageSettlementAmount);
 		settlementAnalytics.setLargestSettlementAmount(largestSettlementAmount);
 		settlementAnalytics.setSmallestSettlementAmount(smallestSettlementAmount);
-		settlementAnalytics.setCompletionPercentage(completionPercentage);
 
-		// 14. Retrieve member balances
+		settlementAnalytics.setCompletionPercentage(completionPercentage);
+		settlementAnalytics.setPendingPercentage(pendingPercentage);
+
+		// Step 16: Retrieve member balances
 		EventBalanceResponse eventBalance = balanceService.getEventBalances(eventId);
 
-		// 15. Prepare dashboard response
+		// Step 17: Prepare dashboard response
 		EventDashboardResponse response = new EventDashboardResponse();
 
 		response.setEventId(event.getId());
@@ -284,7 +296,6 @@ public class DashboardServiceImpl implements DashboardService {
 		response.setPendingSettlementAmount(pendingSettlementAmount);
 		response.setCompletedSettlementAmount(completedSettlementAmount);
 
-		// New settlement analytics
 		response.setSettlementAnalytics(settlementAnalytics);
 
 		response.setMemberBalances(eventBalance.getMemberBalances());

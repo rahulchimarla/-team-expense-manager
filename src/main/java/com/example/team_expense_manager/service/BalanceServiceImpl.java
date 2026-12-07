@@ -35,43 +35,48 @@ public class BalanceServiceImpl implements BalanceService {
 	private final ExpenseRepository expenseRepository;
 	private final ExpenseSplitRepository expenseSplitRepository;
 	private final SettlementRepository settlementRepository;
+	private final EventAuthorizationService eventAuthorizationService;
 
 	public BalanceServiceImpl(EventRepository eventRepository, UserRepository userRepository,
 			ExpenseRepository expenseRepository, ExpenseSplitRepository expenseSplitRepository,
-			SettlementRepository settlementRepository) {
+			SettlementRepository settlementRepository, EventAuthorizationService eventAuthorizationService) {
 
 		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
 		this.expenseRepository = expenseRepository;
 		this.expenseSplitRepository = expenseSplitRepository;
 		this.settlementRepository = settlementRepository;
+		this.eventAuthorizationService = eventAuthorizationService;
 	}
 
 	// GET BALANCES OF ALL EVENT MEMBERS
 	@Override
 	public EventBalanceResponse getEventBalances(Long eventId) {
 
-		// 1. Verify event exists
+		// 1. Verify logged-in user belongs to this event
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		// 2. Verify event exists
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		// 2. Retrieve all event members
+		// 3. Retrieve all event members
 		List<User> members = userRepository.findByEvents_Id(eventId);
 
-		// 3. Retrieve all expenses belonging to the event
+		// 4. Retrieve all expenses belonging to the event
 		List<Expense> expenses = expenseRepository.findByEventId(eventId);
 
-		// 4. Retrieve all split records belonging to the event
+		// 5. Retrieve all split records belonging to the event
 		List<ExpenseSplit> splits = expenseSplitRepository.findByExpense_Event_Id(eventId);
 
-		// 5. Identify expenses that have split records
+		// 6. Identify expenses that have split records
 		Set<Long> splitExpenseIds = new HashSet<>();
 
 		for (ExpenseSplit split : splits) {
 			splitExpenseIds.add(split.getExpense().getId());
 		}
 
-		// 6. Initialize member balances
+		// 7. Initialize member balances
 		Map<Long, BigDecimal> totalPaidMap = new HashMap<>();
 		Map<Long, BigDecimal> totalShareMap = new HashMap<>();
 
@@ -80,12 +85,11 @@ public class BalanceServiceImpl implements BalanceService {
 			totalShareMap.put(member.getId(), BigDecimal.ZERO);
 		}
 
-		// 7. Calculate total paid by each member
+		// 8. Calculate total paid by each member
 		BigDecimal totalExpenseAmount = BigDecimal.ZERO;
 
 		for (Expense expense : expenses) {
 
-			// Count only expenses that have split records
 			if (!splitExpenseIds.contains(expense.getId())) {
 				continue;
 			}
@@ -103,7 +107,7 @@ public class BalanceServiceImpl implements BalanceService {
 			totalExpenseAmount = totalExpenseAmount.add(expense.getAmount());
 		}
 
-		// 8. Calculate total share of each member
+		// 9. Calculate total share of each member
 		for (ExpenseSplit split : splits) {
 
 			Long userId = split.getUser().getId();
@@ -117,21 +121,20 @@ public class BalanceServiceImpl implements BalanceService {
 			totalShareMap.put(userId, currentShare.add(split.getShareAmount()));
 		}
 
-		// 9. Retrieve completed settlements for this event
+		// 10. Retrieve completed settlements
 		List<Settlement> completedSettlements = settlementRepository.findByEventIdAndStatus(eventId,
 				SettlementStatus.COMPLETED);
 
-		// 10. Initialize settlement payment maps
+		// 11. Initialize settlement payment maps
 		Map<Long, BigDecimal> settlementPaidMap = new HashMap<>();
 		Map<Long, BigDecimal> settlementReceivedMap = new HashMap<>();
 
 		for (User member : members) {
-
 			settlementPaidMap.put(member.getId(), BigDecimal.ZERO);
 			settlementReceivedMap.put(member.getId(), BigDecimal.ZERO);
 		}
 
-		// 11. Calculate completed settlement amounts
+		// 12. Calculate completed settlement amounts
 		for (Settlement settlement : completedSettlements) {
 
 			Long fromUserId = settlement.getFromUser().getId();
@@ -142,18 +145,16 @@ public class BalanceServiceImpl implements BalanceService {
 				throw new IllegalStateException("Settlement user is not a member of this event");
 			}
 
-			// Amount paid by the debtor
 			BigDecimal currentPaid = settlementPaidMap.get(fromUserId);
 
 			settlementPaidMap.put(fromUserId, currentPaid.add(settlement.getAmount()));
 
-			// Amount received by the creditor
 			BigDecimal currentReceived = settlementReceivedMap.get(toUserId);
 
 			settlementReceivedMap.put(toUserId, currentReceived.add(settlement.getAmount()));
 		}
 
-		// 12. Generate individual member balance responses
+		// 13. Generate individual member balance responses
 		List<UserBalanceResponse> memberBalances = new ArrayList<>();
 
 		for (User member : members) {
@@ -164,13 +165,10 @@ public class BalanceServiceImpl implements BalanceService {
 			BigDecimal totalShare = totalShareMap.get(userId);
 
 			BigDecimal settlementPaid = settlementPaidMap.get(userId);
-
 			BigDecimal settlementReceived = settlementReceivedMap.get(userId);
 
-			// Original balance from expenses
 			BigDecimal netBalance = totalPaid.subtract(totalShare);
 
-			// Adjust balance using completed settlements
 			netBalance = netBalance.add(settlementPaid).subtract(settlementReceived);
 
 			String status;
@@ -195,7 +193,7 @@ public class BalanceServiceImpl implements BalanceService {
 			memberBalances.add(response);
 		}
 
-		// 13. Generate event balance response
+		// 14. Generate event balance response
 		EventBalanceResponse eventResponse = new EventBalanceResponse();
 
 		eventResponse.setEventId(event.getId());
@@ -210,14 +208,17 @@ public class BalanceServiceImpl implements BalanceService {
 	@Override
 	public UserBalanceResponse getUserBalance(Long eventId, Long userId) {
 
-		// 1. Verify user exists
+		// 1. Verify logged-in user belongs to this event
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		// 2. Verify requested user exists
 		userRepository.findById(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-		// 2. Calculate all event member balances
+		// 3. Calculate all event member balances
 		EventBalanceResponse eventResponse = getEventBalances(eventId);
 
-		// 3. Find the requested user's balance
+		// 4. Find the requested user's balance
 		for (UserBalanceResponse balance : eventResponse.getMemberBalances()) {
 
 			if (balance.getUserId().equals(userId)) {

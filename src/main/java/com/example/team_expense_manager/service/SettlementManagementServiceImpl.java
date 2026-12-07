@@ -32,20 +32,26 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 	private final EventRepository eventRepository;
 	private final UserRepository userRepository;
 	private final BalanceService balanceService;
+	private final EventAuthorizationService eventAuthorizationService;
 
 	// Constructor injection
 	public SettlementManagementServiceImpl(SettlementRepository settlementRepository, EventRepository eventRepository,
-			UserRepository userRepository, BalanceService balanceService) {
+			UserRepository userRepository, BalanceService balanceService,
+			EventAuthorizationService eventAuthorizationService) {
 
 		this.settlementRepository = settlementRepository;
 		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
 		this.balanceService = balanceService;
+		this.eventAuthorizationService = eventAuthorizationService;
 	}
 
 	// 1. Create a new settlement
 	@Override
 	public SettlementResponseDTO createSettlement(Long eventId, SettlementRequestDTO request) {
+
+		// Verify that the logged-in user belongs to this event
+		eventAuthorizationService.checkEventMembership(eventId);
 
 		// Find event
 		Event event = eventRepository.findById(eventId)
@@ -89,7 +95,6 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 		// Save settlement
 		Settlement savedSettlement = settlementRepository.save(settlement);
 
-		// Convert entity into response DTO
 		return convertToResponseDTO(savedSettlement);
 	}
 
@@ -179,6 +184,9 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 	@Transactional(readOnly = true)
 	public List<SettlementResponseDTO> getEventSettlements(Long eventId, SettlementStatus status) {
 
+		// Verify event membership
+		eventAuthorizationService.checkEventMembership(eventId);
+
 		// Validate event
 		eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
@@ -202,8 +210,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 	@Transactional(readOnly = true)
 	public SettlementResponseDTO getSettlementById(Long settlementId) {
 
-		Settlement settlement = settlementRepository.findById(settlementId)
-				.orElseThrow(() -> new ResourceNotFoundException("Settlement not found with ID: " + settlementId));
+		Settlement settlement = findSettlementAndCheckAccess(settlementId);
 
 		return convertToResponseDTO(settlement);
 	}
@@ -212,8 +219,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 	@Override
 	public SettlementResponseDTO completeSettlement(Long settlementId) {
 
-		Settlement settlement = settlementRepository.findById(settlementId)
-				.orElseThrow(() -> new ResourceNotFoundException("Settlement not found with ID: " + settlementId));
+		Settlement settlement = findSettlementAndCheckAccess(settlementId);
 
 		// Prevent duplicate completion
 		if (settlement.getStatus() == SettlementStatus.COMPLETED) {
@@ -232,8 +238,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 	@Override
 	public void deleteSettlement(Long settlementId) {
 
-		Settlement settlement = settlementRepository.findById(settlementId)
-				.orElseThrow(() -> new ResourceNotFoundException("Settlement not found with ID: " + settlementId));
+		Settlement settlement = findSettlementAndCheckAccess(settlementId);
 
 		// Prevent deletion of completed settlements
 		if (settlement.getStatus() == SettlementStatus.COMPLETED) {
@@ -244,7 +249,21 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 		settlementRepository.delete(settlement);
 	}
 
-	// 7. Convert Settlement entity into Response DTO
+	// 7. Find settlement and verify event membership
+	private Settlement findSettlementAndCheckAccess(Long settlementId) {
+
+		Settlement settlement = settlementRepository.findById(settlementId)
+				.orElseThrow(() -> new ResourceNotFoundException("Settlement not found with ID: " + settlementId));
+
+		// Verify membership in the settlement's event
+		Long eventId = settlement.getEvent().getId();
+
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		return settlement;
+	}
+
+	// 8. Convert Settlement entity into Response DTO
 	private SettlementResponseDTO convertToResponseDTO(Settlement settlement) {
 
 		SettlementResponseDTO response = new SettlementResponseDTO();
@@ -269,29 +288,32 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 		return response;
 	}
 
-	// 8. Get settlement summary for an event
+	// 9. Get settlement summary for an event
 	@Override
 	@Transactional(readOnly = true)
 	public SettlementSummaryResponse getSettlementSummary(Long eventId) {
 
-		// Step 1: Verify that the event exists
+		// Verify event membership
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		// Verify that the event exists
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		// Step 2: Retrieve all settlements for this event
+		// Retrieve all settlements for this event
 		List<Settlement> settlements = settlementRepository.findByEventId(eventId);
 
-		// Step 3: Initialize counters
+		// Initialize counters
 		long totalSettlementCount = 0;
 		long pendingSettlementCount = 0;
 		long completedSettlementCount = 0;
 
-		// Step 4: Initialize amount totals
+		// Initialize amount totals
 		BigDecimal totalSettlementAmount = BigDecimal.ZERO;
 		BigDecimal pendingSettlementAmount = BigDecimal.ZERO;
 		BigDecimal completedSettlementAmount = BigDecimal.ZERO;
 
-		// Step 5: Calculate counts and amounts
+		// Calculate counts and amounts
 		for (Settlement settlement : settlements) {
 
 			totalSettlementCount++;
@@ -312,7 +334,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 			}
 		}
 
-		// Step 6: Create summary response
+		// Create summary response
 		SettlementSummaryResponse response = new SettlementSummaryResponse();
 
 		response.setEventId(event.getId());
@@ -329,24 +351,27 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 		return response;
 	}
 
-	// 9. Get settlement analytics for an event
+	// 10. Get settlement analytics for an event
 	@Override
 	@Transactional(readOnly = true)
 	public SettlementAnalyticsResponse getSettlementAnalytics(Long eventId) {
 
-		// 1. Validate event
+		// Verify event membership
+		eventAuthorizationService.checkEventMembership(eventId);
+
+		// Validate event
 		Event event = eventRepository.findById(eventId)
 				.orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-		// 2. Retrieve all settlements for this event
+		// Retrieve all settlements for this event
 		List<Settlement> settlements = settlementRepository.findByEventId(eventId);
 
-		// 3. Initialize counters
+		// Initialize counters
 		long totalSettlementCount = settlements.size();
 		long pendingSettlementCount = 0;
 		long completedSettlementCount = 0;
 
-		// 4. Initialize amount variables
+		// Initialize amount variables
 		BigDecimal totalSettlementAmount = BigDecimal.ZERO;
 		BigDecimal pendingSettlementAmount = BigDecimal.ZERO;
 		BigDecimal completedSettlementAmount = BigDecimal.ZERO;
@@ -354,7 +379,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 		BigDecimal largestSettlementAmount = BigDecimal.ZERO;
 		BigDecimal smallestSettlementAmount = null;
 
-		// 5. Calculate counts and amounts
+		// Calculate counts and amounts
 		for (Settlement settlement : settlements) {
 
 			BigDecimal amount = settlement.getAmount();
@@ -387,12 +412,12 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 			}
 		}
 
-		// 6. Handle event with zero settlements
+		// Handle event with zero settlements
 		if (smallestSettlementAmount == null) {
 			smallestSettlementAmount = BigDecimal.ZERO;
 		}
 
-		// 7. Calculate average settlement amount
+		// Calculate average settlement amount
 		BigDecimal averageSettlementAmount = BigDecimal.ZERO;
 
 		if (totalSettlementCount > 0) {
@@ -400,7 +425,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 					RoundingMode.HALF_UP);
 		}
 
-		// 8. Calculate completion percentage
+		// Calculate completion percentage
 		BigDecimal completionPercentage = BigDecimal.ZERO;
 
 		if (totalSettlementCount > 0) {
@@ -408,7 +433,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 					.divide(BigDecimal.valueOf(totalSettlementCount), 2, RoundingMode.HALF_UP);
 		}
 
-		// 9. Calculate pending percentage
+		// Calculate pending percentage
 		BigDecimal pendingPercentage = BigDecimal.ZERO;
 
 		if (totalSettlementCount > 0) {
@@ -416,7 +441,7 @@ public class SettlementManagementServiceImpl implements SettlementManagementServ
 					.divide(BigDecimal.valueOf(totalSettlementCount), 2, RoundingMode.HALF_UP);
 		}
 
-		// 10. Create analytics response
+		// Create analytics response
 		SettlementAnalyticsResponse response = new SettlementAnalyticsResponse();
 
 		response.setEventId(event.getId());

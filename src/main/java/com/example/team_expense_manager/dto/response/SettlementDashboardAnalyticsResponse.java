@@ -24,4 +24,6 @@ public class SettlementDashboardAnalyticsResponse {
 	private BigDecimal smallestSettlementAmount;
 
 	private BigDecimal completionPercentage;
+
+	private BigDecimal pendingPercentage;
 }

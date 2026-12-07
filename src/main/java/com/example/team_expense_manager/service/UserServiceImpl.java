@@ -2,17 +2,23 @@ package com.example.team_expense_manager.service;
 
 import java.util.List;
 
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.team_expense_manager.dto.request.UserRequestDTO;
 import com.example.team_expense_manager.dto.request.UserUpdateRequestDTO;
 import com.example.team_expense_manager.dto.response.UserResponseDTO;
+import com.example.team_expense_manager.entity.RoleEntity;
 import com.example.team_expense_manager.entity.User;
+import com.example.team_expense_manager.entity.UserGlobalRole;
+import com.example.team_expense_manager.enums.Role;
 import com.example.team_expense_manager.exception.DuplicateResourceException;
 import com.example.team_expense_manager.exception.ResourceNotFoundException;
 import com.example.team_expense_manager.repository.ExpenseRepository;
+import com.example.team_expense_manager.repository.RoleRepository;
+import com.example.team_expense_manager.repository.UserGlobalRoleRepository;
 import com.example.team_expense_manager.repository.UserRepository;
 
 @Service
@@ -20,13 +26,21 @@ public class UserServiceImpl implements UserService {
 
 	private final UserRepository userRepository;
 	private final ExpenseRepository expenseRepository;
-	private final BCryptPasswordEncoder passwordEncoder;
+	private final PasswordEncoder passwordEncoder;
+	private final EventAuthorizationService eventAuthorizationService;
+	private final RoleRepository roleRepository;
+	private final UserGlobalRoleRepository userGlobalRoleRepository;
 
-	public UserServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository) {
+	public UserServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository,
+			PasswordEncoder passwordEncoder, EventAuthorizationService eventAuthorizationService,
+			RoleRepository roleRepository, UserGlobalRoleRepository userGlobalRoleRepository) {
 
 		this.userRepository = userRepository;
 		this.expenseRepository = expenseRepository;
-		this.passwordEncoder = new BCryptPasswordEncoder();
+		this.passwordEncoder = passwordEncoder;
+		this.eventAuthorizationService = eventAuthorizationService;
+		this.roleRepository = roleRepository;
+		this.userGlobalRoleRepository = userGlobalRoleRepository;
 	}
 
 	// 1. Register a new user
@@ -50,13 +64,30 @@ public class UserServiceImpl implements UserService {
 
 		User savedUser = userRepository.save(user);
 
+		// Assign default USER role
+		RoleEntity userRole = roleRepository.findByName(Role.USER)
+				.orElseThrow(() -> new IllegalStateException("USER role not found in database"));
+
+		UserGlobalRole userGlobalRole = new UserGlobalRole();
+
+		userGlobalRole.setUser(savedUser);
+		userGlobalRole.setRole(userRole);
+
+		userGlobalRoleRepository.save(userGlobalRole);
+
 		return convertToResponseDTO(savedUser);
 	}
 
-	// 2. Get user by ID
+	// 2. Get user by ID - Only own profile
 	@Override
 	@Transactional(readOnly = true)
 	public UserResponseDTO getUserById(Long id) {
+
+		Long currentUserId = eventAuthorizationService.getCurrentUserId();
+
+		if (!currentUserId.equals(id)) {
+			throw new AccessDeniedException("You are not authorized to access this user profile");
+		}
 
 		User user = userRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
@@ -64,62 +95,66 @@ public class UserServiceImpl implements UserService {
 		return convertToResponseDTO(user);
 	}
 
-	// 3. Get all users
+	// 3. Get all users - Restricted
 	@Override
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getAllUsers() {
 
-		return userRepository.findAll().stream().map(this::convertToResponseDTO).toList();
+		throw new AccessDeniedException("Access to the complete user directory is restricted");
 	}
 
-	// 4. Update existing user
+	// 4. Update existing user - Only own profile
 	@Override
 	@Transactional
 	public UserResponseDTO updateUser(Long id, UserUpdateRequestDTO userUpdateRequestDTO) {
 
-		// Find existing user
+		Long currentUserId = eventAuthorizationService.getCurrentUserId();
+
+		if (!currentUserId.equals(id)) {
+			throw new AccessDeniedException("You are not authorized to update this user profile");
+		}
+
 		User user = userRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
 
-		// Check duplicate email
 		userRepository.findByEmail(userUpdateRequestDTO.getEmail())
 				.filter(existingUser -> !existingUser.getId().equals(id)).ifPresent(existingUser -> {
 					throw new DuplicateResourceException(
 							"Email is already registered: " + userUpdateRequestDTO.getEmail());
 				});
 
-		// Update profile information
 		user.setFullName(userUpdateRequestDTO.getFullName());
 		user.setEmail(userUpdateRequestDTO.getEmail());
 		user.setPhoneNumber(userUpdateRequestDTO.getPhoneNumber());
 
-		// Save updated user
 		User updatedUser = userRepository.save(user);
 
 		return convertToResponseDTO(updatedUser);
 	}
 
-	// 5. Delete existing user
+	// 5. Delete existing user - Only own profile
 	@Override
 	@Transactional
 	public void deleteUser(Long id) {
 
-		// Find user
+		Long currentUserId = eventAuthorizationService.getCurrentUserId();
+
+		if (!currentUserId.equals(id)) {
+			throw new AccessDeniedException("You are not authorized to delete this user account");
+		}
+
 		User user = userRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
 
-		// Check whether user has paid expenses
 		if (expenseRepository.existsByPaidById(id)) {
 			throw new IllegalStateException("Cannot delete user because the user has paid expenses.");
 		}
 
-		// Check whether user belongs to any events
 		if (!user.getEvents().isEmpty()) {
 			throw new IllegalStateException("Cannot delete user because the user belongs to events. "
 					+ "Remove the user from all events first.");
 		}
 
-		// Delete user
 		userRepository.delete(user);
 	}
 

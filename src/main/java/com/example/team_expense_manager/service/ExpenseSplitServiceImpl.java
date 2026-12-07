@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,14 +38,31 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	private final ExpenseRepository expenseRepository;
 	private final ExpenseSplitRepository expenseSplitRepository;
 	private final UserRepository userRepository;
+	private final EventAuthorizationService eventAuthorizationService;
 
 	// Constructor Injection
 	public ExpenseSplitServiceImpl(ExpenseRepository expenseRepository, ExpenseSplitRepository expenseSplitRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository, EventAuthorizationService eventAuthorizationService) {
 
 		this.expenseRepository = expenseRepository;
 		this.expenseSplitRepository = expenseSplitRepository;
 		this.userRepository = userRepository;
+		this.eventAuthorizationService = eventAuthorizationService;
+	}
+
+	// =====================================================
+	// HELPER METHOD: FIND EXPENSE AND CHECK ACCESS
+	// =====================================================
+
+	private Expense findExpenseAndCheckAccess(Long expenseId) {
+
+		Expense expense = expenseRepository.findById(expenseId)
+				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+
+		// Verify that the logged-in user belongs to the expense's event
+		eventAuthorizationService.checkEventMembership(expense.getEvent().getId());
+
+		return expense;
 	}
 
 	// =====================================================
@@ -60,9 +78,8 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 			throw new IllegalArgumentException("Split request is required");
 		}
 
-		// 2. Find expense
-		Expense expense = expenseRepository.findById(expenseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+		// 2. Find expense and verify event membership
+		Expense expense = findExpenseAndCheckAccess(expenseId);
 
 		// 3. Retrieve participant IDs
 		List<Long> userIds = request.getUserIds();
@@ -108,6 +125,7 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 		BigDecimal amount = expense.getAmount();
 
 		if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+
 			throw new IllegalArgumentException("Expense amount must be greater than zero");
 		}
 
@@ -175,9 +193,8 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	@Transactional
 	public List<CustomSplitResponse> splitExpenseCustom(Long expenseId, CustomSplitRequest request) {
 
-		// 1. Find expense
-		Expense expense = expenseRepository.findById(expenseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+		// 1. Find expense and verify event membership
+		Expense expense = findExpenseAndCheckAccess(expenseId);
 
 		// 2. Validate request
 		if (request == null || request.getParticipants() == null || request.getParticipants().isEmpty()) {
@@ -302,9 +319,8 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	@Transactional(readOnly = true)
 	public List<ExpenseSplitResponse> getExpenseSplits(Long expenseId) {
 
-		// 1. Check whether expense exists
-		expenseRepository.findById(expenseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+		// 1. Find expense and verify event membership
+		findExpenseAndCheckAccess(expenseId);
 
 		// 2. Retrieve split records
 		List<ExpenseSplit> expenseSplits = expenseSplitRepository.findByExpenseId(expenseId);
@@ -337,9 +353,8 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	@Transactional
 	public List<ExpenseSplitResponse> updateExpenseSplits(Long expenseId, UpdateExpenseSplitRequest request) {
 
-		// 1. Check whether expense exists
-		Expense expense = expenseRepository.findById(expenseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+		// 1. Find expense and verify event membership
+		Expense expense = findExpenseAndCheckAccess(expenseId);
 
 		// 2. Retrieve existing split records
 		List<ExpenseSplit> existingSplits = expenseSplitRepository.findByExpenseId(expenseId);
@@ -485,9 +500,8 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	@Transactional
 	public void deleteExpenseSplits(Long expenseId) {
 
-		// 1. Check whether the expense exists
-		expenseRepository.findById(expenseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Expense not found with ID: " + expenseId));
+		// 1. Find expense and verify event membership
+		findExpenseAndCheckAccess(expenseId);
 
 		// 2. Check whether split records exist
 		boolean splitsExist = expenseSplitRepository.existsByExpenseId(expenseId);
@@ -508,6 +522,13 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 	@Transactional(readOnly = true)
 	public List<UserExpenseSplitResponse> getUserExpenseSplits(Long userId) {
 
+		// Verify that the requested user is the currently logged-in user
+		Long currentUserId = eventAuthorizationService.getCurrentUserId();
+
+		if (!currentUserId.equals(userId)) {
+			throw new AccessDeniedException("You are not authorized to access this user's expense splits");
+		}
+
 		// 1. Check whether user exists
 		userRepository.findById(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
@@ -522,6 +543,9 @@ public class ExpenseSplitServiceImpl implements ExpenseSplitService {
 		for (ExpenseSplit split : splits) {
 
 			Expense expense = split.getExpense();
+
+			// Only include splits from events the user currently belongs to
+			eventAuthorizationService.checkEventMembership(expense.getEvent().getId());
 
 			UserExpenseSplitResponse response = new UserExpenseSplitResponse();
 
