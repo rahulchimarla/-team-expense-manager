@@ -65,10 +65,17 @@ public class SecurityConfig {
 
 				.authorizeHttpRequests(auth -> auth
 
+						// Swagger Public Access
+						.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-docs.yaml")
+						.permitAll()
+
+						// Registration Public Access
 						.requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()
 
+						// Login Public Access
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 
+						// All Other APIs Require Authentication
 						.anyRequest().authenticated())
 
 				.exceptionHandling(exception -> exception
