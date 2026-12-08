@@ -17,7 +17,7 @@ public class SettlementController {
 	public SettlementController(SettlementService settlementService) {
 		this.settlementService = settlementService;
 	}
-
+	
 	@GetMapping("/{eventId}/settlements")
 	public ResponseEntity<List<SettlementSuggestionResponse>> calculateSettlements(@PathVariable Long eventId) {
 

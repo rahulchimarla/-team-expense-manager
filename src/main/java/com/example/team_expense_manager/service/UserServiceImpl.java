@@ -2,6 +2,9 @@ package com.example.team_expense_manager.service;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,16 +27,20 @@ import com.example.team_expense_manager.repository.UserRepository;
 @Service
 public class UserServiceImpl implements UserService {
 
+	private static final Logger logger = LoggerFactory.getLogger(UserServiceImpl.class);
+
 	private final UserRepository userRepository;
 	private final ExpenseRepository expenseRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final EventAuthorizationService eventAuthorizationService;
 	private final RoleRepository roleRepository;
 	private final UserGlobalRoleRepository userGlobalRoleRepository;
+	private final EmailService emailService;
 
 	public UserServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository,
 			PasswordEncoder passwordEncoder, EventAuthorizationService eventAuthorizationService,
-			RoleRepository roleRepository, UserGlobalRoleRepository userGlobalRoleRepository) {
+			RoleRepository roleRepository, UserGlobalRoleRepository userGlobalRoleRepository,
+			EmailService emailService) {
 
 		this.userRepository = userRepository;
 		this.expenseRepository = expenseRepository;
@@ -41,6 +48,7 @@ public class UserServiceImpl implements UserService {
 		this.eventAuthorizationService = eventAuthorizationService;
 		this.roleRepository = roleRepository;
 		this.userGlobalRoleRepository = userGlobalRoleRepository;
+		this.emailService = emailService;
 	}
 
 	// 1. Register a new user
@@ -74,6 +82,26 @@ public class UserServiceImpl implements UserService {
 		userGlobalRole.setRole(userRole);
 
 		userGlobalRoleRepository.save(userGlobalRole);
+
+		// Send welcome email
+		try {
+
+			String subject = "Welcome to Team Expense Manager!";
+
+			String body = "Hello " + savedUser.getFullName() + ",\n\n" + "Welcome to Team Expense Manager!\n\n"
+					+ "Your account has been successfully created.\n\n"
+					+ "You can now create events, manage shared expenses, "
+					+ "track balances and settle payments with your team.\n\n" + "Thank you for joining us!\n\n"
+					+ "Regards,\n" + "Team Expense Manager";
+
+			emailService.sendEmail(savedUser.getEmail(), subject, body);
+
+			logger.info("Welcome email sent to registered user.");
+
+		} catch (MailException exception) {
+
+			logger.error("Welcome email could not be sent. Registration will continue.", exception);
+		}
 
 		return convertToResponseDTO(savedUser);
 	}

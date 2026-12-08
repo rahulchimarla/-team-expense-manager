@@ -1,0 +1,831 @@
+/* Login Page */
+.login-container {
+	min-height: 100vh;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	background-color: #f1f5f9;
+	padding: 20px;
+}
+
+.login-card {
+	width: 100%;
+	max-width: 420px;
+	background-color: white;
+	padding: 40px;
+	border-radius: 12px;
+	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.login-card h1 {
+	text-align: center;
+	color: #1e293b;
+	font-size: 25px;
+	margin-bottom: 10px;
+}
+
+.login-subtitle {
+	text-align: center;
+	color: #64748b;
+	font-size: 14px;
+	margin-bottom: 30px;
+}
+
+/* Form Groups */
+.form-group {
+	margin-bottom: 20px;
+}
+
+.form-group label {
+	display: block;
+	margin-bottom: 8px;
+	color: #334155;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.form-group input {
+	width: 100%;
+	padding: 12px;
+	border: 1px solid #cbd5e1;
+	border-radius: 7px;
+	font-size: 14px;
+	box-sizing: border-box;
+	outline: none;
+}
+
+.form-group input:focus {
+	border-color: #2563eb;
+}
+
+/* Login Options */
+.login-options {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 25px;
+	font-size: 13px;
+}
+
+.remember-me {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #475569;
+}
+
+.login-options a {
+	color: #2563eb;
+	text-decoration: none;
+}
+
+/* Login Button */
+.login-button {
+	width: 100%;
+	padding: 13px;
+	background-color: #2563eb;
+	color: white;
+	border: none;
+	border-radius: 7px;
+	font-size: 16px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.login-button:hover {
+	background-color: #1d4ed8;
+}
+
+/* Register Link */
+.register-link {
+	text-align: center;
+	margin-top: 25px;
+	color: #64748b;
+	font-size: 14px;
+}
+
+.register-link a {
+	color: #2563eb;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+/* Navbar User Section */
+.navbar-user {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	font-size: 15px;
+}
+
+/* Logout Button */
+.logout-button {
+	background-color: #ef4444;
+	color: white;
+	border: none;
+	padding: 9px 18px;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 0.3s ease;
+}
+
+.logout-button:hover {
+	background-color: #dc2626;
+}
+
+/* Events Page */
+.events-page h1 {
+	margin-bottom: 10px;
+}
+
+.event-form-card {
+	background: white;
+	padding: 25px;
+	margin: 25px 0;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+	max-width: 750px;
+}
+
+.event-form-card h2 {
+	margin-bottom: 20px;
+}
+
+.event-form-group {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 18px;
+	flex: 1;
+}
+
+.event-form-group label {
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.event-form-group input, .event-form-group textarea {
+	padding: 11px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	font-size: 14px;
+	font-family: inherit;
+}
+
+.event-form-group input:focus, .event-form-group textarea:focus {
+	outline: none;
+	border-color: #2563eb;
+}
+
+.event-form-row {
+	display: flex;
+	gap: 20px;
+}
+
+.create-event-button {
+	background: #2563eb;
+	color: white;
+	border: none;
+	padding: 12px 22px;
+	border-radius: 6px;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.create-event-button:hover {
+	background: #1d4ed8;
+}
+
+.create-event-button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.events-heading {
+	margin: 25px 0 15px;
+}
+
+.events-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+	gap: 20px;
+}
+
+.event-card {
+	background: white;
+	padding: 20px;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.event-card h3 {
+	margin-bottom: 12px;
+}
+
+.event-card p {
+	margin-bottom: 10px;
+}
+
+.event-stats {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 15px;
+	padding-top: 12px;
+	border-top: 1px solid #e2e8f0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.success-message {
+	color: #15803d;
+	margin: 12px 0;
+}
+
+.error-message {
+	color: #dc2626;
+	margin: 12px 0;
+}
+
+@media ( max-width : 600px) {
+	.event-form-row {
+		flex-direction: column;
+		gap: 0;
+	}
+}
+
+/* Edit and Delete Event Buttons */
+.event-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 18px;
+}
+
+.edit-event-button, .delete-event-button, .cancel-edit-button {
+	padding: 9px 16px;
+	border: none;
+	border-radius: 6px;
+	color: white;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.edit-event-button {
+	background-color: #2563eb;
+}
+
+.edit-event-button:hover {
+	background-color: #1d4ed8;
+}
+
+.delete-event-button {
+	background-color: #ef4444;
+}
+
+.delete-event-button:hover {
+	background-color: #dc2626;
+}
+
+.cancel-edit-button {
+	background-color: #64748b;
+	margin-left: 10px;
+}
+
+.cancel-edit-button:hover {
+	background-color: #475569;
+}
+
+/* View Event Members */
+.view-members-button {
+	width: 100%;
+	margin-top: 15px;
+	padding: 10px;
+	background-color: #0f766e;
+	color: white;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.view-members-button:hover {
+	background-color: #115e59;
+}
+
+.members-section {
+	margin-top: 35px;
+	padding: 25px;
+	background-color: white;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.members-section h2 {
+	margin-bottom: 20px;
+}
+
+.members-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 15px;
+}
+
+.member-card {
+	padding: 18px;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background-color: #f8fafc;
+}
+
+.member-card h3 {
+	margin-bottom: 12px;
+}
+
+.member-card p {
+	margin-bottom: 8px;
+	font-size: 14px;
+}
+
+/* Add Member Form */
+.add-member-form {
+	display: flex;
+	gap: 12px;
+	margin-bottom: 25px;
+}
+
+.add-member-form input {
+	padding: 11px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	flex: 1;
+	max-width: 300px;
+}
+
+.add-member-form button {
+	padding: 11px 20px;
+	background-color: #2563eb;
+	color: white;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.add-member-form button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+/* Remove Member Button */
+.remove-member-button {
+	width: 100%;
+	margin-top: 12px;
+	padding: 9px;
+	background-color: #dc2626;
+	color: white;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.remove-member-button:hover {
+	background-color: #b91c1c;
+}
+
+.remove-member-button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+/* Expenses Page */
+.expenses-page {
+	padding: 25px;
+}
+
+.expenses-page h1 {
+	margin-bottom: 8px;
+}
+
+.expenses-summary {
+	background: white;
+	padding: 20px;
+	margin-top: 25px;
+	margin-bottom: 25px;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+	max-width: 250px;
+}
+
+.expenses-summary h2 {
+	font-size: 16px;
+	color: #64748b;
+}
+
+.expenses-summary h3 {
+	font-size: 28px;
+	margin-top: 10px;
+}
+
+.expenses-heading {
+	margin-bottom: 15px;
+}
+
+.expenses-table-container {
+	width: 100%;
+	overflow-x: auto;
+	background: white;
+	border-radius: 10px;
+	padding: 15px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.expenses-table {
+	width: 100%;
+	border-collapse: collapse;
+	min-width: 750px;
+}
+
+.expenses-table th, .expenses-table td {
+	padding: 14px;
+	text-align: left;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+.expenses-table th {
+	background: #f1f5f9;
+	font-weight: 600;
+}
+
+.expenses-table tbody tr:hover {
+	background: #f8fafc;
+}
+
+.expense-amount {
+	font-weight: 600;
+	color: #15803d;
+}
+
+/* ==============================
+   EXPENSES PAGE
+============================== */
+.expenses-page {
+	padding: 25px;
+}
+
+.expenses-summary {
+	background: #ffffff;
+	padding: 20px;
+	margin: 20px 0;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.expenses-summary h2 {
+	font-size: 18px;
+	margin-bottom: 10px;
+}
+
+.expenses-summary h3 {
+	font-size: 28px;
+	color: #2563eb;
+}
+
+.expenses-heading-container {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin: 25px 0 15px;
+	gap: 15px;
+}
+
+.expenses-heading {
+	margin: 0;
+}
+
+/* Add Expense Button */
+.add-expense-button, .submit-expense-button {
+	background: #2563eb;
+	color: white;
+	border: none;
+	padding: 11px 20px;
+	border-radius: 6px;
+	cursor: pointer;
+	font-size: 14px;
+	font-weight: 600;
+	transition: background 0.3s ease;
+}
+
+.add-expense-button:hover, .submit-expense-button:hover {
+	background: #1d4ed8;
+}
+
+.submit-expense-button:disabled {
+	background: #93c5fd;
+	cursor: not-allowed;
+}
+
+/* Expense Form */
+.expense-form-container {
+	background: #ffffff;
+	padding: 25px;
+	margin: 20px 0;
+	border-radius: 10px;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.expense-form-container h2 {
+	margin-bottom: 20px;
+}
+
+.expense-form-container form {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+}
+
+.expense-form-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.expense-form-group label {
+	font-weight: 600;
+	font-size: 14px;
+}
+
+.expense-form-group input, .expense-form-group select {
+	width: 100%;
+	padding: 11px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	font-size: 14px;
+	outline: none;
+	box-sizing: border-box;
+}
+
+.expense-form-group input:focus, .expense-form-group select:focus {
+	border-color: #2563eb;
+	box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.expense-form-group small {
+	color: #dc2626;
+	font-size: 12px;
+}
+
+.submit-expense-button {
+	grid-column: 1/-1;
+	justify-self: start;
+}
+
+/* Success and Error Messages */
+.success-message {
+	color: #15803d;
+	background: #dcfce7;
+	padding: 12px;
+	border-radius: 6px;
+	margin: 15px 0;
+}
+
+.error-message {
+	color: #b91c1c;
+	background: #fee2e2;
+	padding: 12px;
+	border-radius: 6px;
+	margin: 15px 0;
+}
+
+/* Expenses Table */
+.expenses-table-container {
+	width: 100%;
+	overflow-x: auto;
+	background: #ffffff;
+	border-radius: 10px;
+	margin-top: 20px;
+}
+
+.expenses-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.expenses-table th, .expenses-table td {
+	padding: 14px;
+	text-align: left;
+	border-bottom: 1px solid #e5e7eb;
+}
+
+.expenses-table th {
+	background: #f3f4f6;
+	font-weight: 600;
+}
+
+.expense-amount {
+	color: #15803d;
+	font-weight: 600;
+}
+
+/* Responsive Design */
+@media ( max-width : 768px) {
+	.expenses-page {
+		padding: 15px;
+	}
+	.expense-form-container form {
+		grid-template-columns: 1fr;
+	}
+	.expenses-heading-container {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+	.submit-expense-button {
+		grid-column: auto;
+		width: 100%;
+	}
+}
+
+/* =====================================
+   TEAM EXPENSE MANAGER - MAIN LAYOUT
+===================================== */
+* {
+	box-sizing: border-box;
+}
+
+html, body, #root {
+	margin: 0;
+	min-height: 100%;
+	width: 100%;
+}
+
+body {
+	font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+	background: #f1f5f9;
+	color: #1e293b;
+}
+
+.app-layout {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	background: #f1f5f9;
+}
+
+.main-container {
+	display: flex;
+	flex: 1;
+	width: 100%;
+	align-items: stretch;
+}
+
+.sidebar {
+	width: 240px;
+	min-width: 240px;
+	background: #ffffff;
+	padding: 25px 18px;
+	border-right: 1px solid #e2e8f0;
+}
+
+.sidebar h3 {
+	margin: 0 0 25px;
+	font-size: 18px;
+	color: #1e293b;
+}
+
+.sidebar ul {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.sidebar li {
+	list-style: none;
+	margin-bottom: 8px;
+}
+
+.sidebar a {
+	display: block;
+	padding: 12px 15px;
+	border-radius: 8px;
+	color: #475569;
+	text-decoration: none;
+	font-size: 15px;
+	font-weight: 500;
+	transition: 0.2s ease;
+}
+
+.sidebar a:hover {
+	background: #eff6ff;
+	color: #2563eb;
+}
+
+.main-content {
+	flex: 1;
+	min-width: 0;
+	padding: 30px;
+	background: #f8fafc;
+}
+
+/* Footer */
+.app-layout footer {
+	padding: 18px;
+	text-align: center;
+	background: #ffffff;
+	border-top: 1px solid #e2e8f0;
+	color: #64748b;
+}
+
+/* Responsive */
+@media ( max-width : 768px) {
+	.main-container {
+		flex-direction: column;
+	}
+	.sidebar {
+		width: 100%;
+		min-width: 0;
+		padding: 12px;
+	}
+	.sidebar h3 {
+		display: none;
+	}
+	.sidebar ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+	.sidebar li {
+		margin: 0;
+	}
+	.sidebar a {
+		padding: 9px 12px;
+		font-size: 13px;
+	}
+	.main-content {
+		padding: 15px;
+	}
+}
+/* =====================================
+   PROFESSIONAL NAVBAR
+===================================== */
+.navbar {
+	width: 100%;
+	min-height: 75px;
+	padding: 15px 35px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	background: #ffffff;
+	border-bottom: 1px solid #e2e8f0;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.navbar-brand h2 {
+	margin: 0;
+	font-size: 23px;
+	font-weight: 700;
+	color: #2563eb;
+}
+
+.navbar-user {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+}
+
+.navbar-user span {
+	color: #475569;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.logout-button {
+	padding: 10px 20px;
+	border: none;
+	border-radius: 8px;
+	background: #ef4444;
+	color: #ffffff;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.2s ease;
+}
+
+.logout-button:hover {
+	background: #dc2626;
+}
+
+/* Mobile Navbar */
+@media ( max-width : 600px) {
+	.navbar {
+		padding: 15px;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.navbar-brand h2 {
+		font-size: 19px;
+	}
+	.navbar-user {
+		width: 100%;
+		justify-content: space-between;
+	}
+}
